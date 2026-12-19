@@ -177,3 +177,5 @@ aside .row,.receipt .row{margin:16px 0;font-size:14px}
  .quick,.fav{width:32px;height:32px;min-height:32px}
  .brand{font-size:11px}
 }
+@media(max-width:760px){header:has(.search){position:relative}}
+@media(min-width:761px){.sort select{width:145px}}

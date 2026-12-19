@@ -35,7 +35,7 @@ function header(){
  ${btn('location',icon('pin')+'<span>Mumbai</span>⌄','location')}
  ${page==='shop'?`<label class="search">${icon('search')}<input type="search" aria-label="Search sneakers" placeholder="Search sneakers, brands…" value="${esc(query)}"></label>`:''}
  ${btn('wishlist',icon('heart'),'wish '+(wishlist?'liked':''),'aria-label="Wishlist" aria-pressed="'+wishlist+'"')}
- ${btn('bag',icon('bag')+'<span>Bag</span><b>'+q.count+'</b>','bag')}
+ ${btn('bag',icon('bag')+'<span>Bag</span><b>'+q.count+'</b>','bag','aria-label="Bag '+q.count+'"')}
  </nav>`
 }
 function listing(){
@@ -203,10 +203,11 @@ function render(){
  if(!bag.length&&['checkout','coupons'].includes(page))page='bag'
  if(page==='success'&&!order||!['shop','success','checkout','bag','coupons'].includes(page))page='shop'
  if(page!=='shop')wishlist=false
+ if(page!=='checkout')choice=''
  header()
  if(page==='shop')listing()
  else main.innerHTML=({bag:bagScreen,checkout,coupons,success})[page]()
- if(page==='checkout')validate()
+ if(page==='checkout'){if(method===cod&&q.total>=5000){method='UPI';choice='';return render()}validate()}
  document.title='Stride · '+(page==='shop'?'Sneaker Club':page)
 }
 function go(next){
@@ -216,7 +217,7 @@ function go(next){
  if(location.hash!=='#'+next)history.pushState(null,'','#'+next)
  render();window.scrollTo(0,0);main.focus({preventScroll:true})
 }
-window.onpopstate=()=>{if(!busy){modal.close();render()}}
+window.onpopstate=()=>{if(!busy){modal.close();choice='';render()}}
 function addressSheet(){
  sheet(`<h2>Deliver in Mumbai</h2>${addresses.map((s,i)=>btn('address:'+i,esc(s),i===address?'selected':'')).join('')}
  <form id="address"><h3>Add demo address</h3><label>Building and area<input required minlength="5" maxlength="90" autocomplete="off"></label><label>Mumbai PIN<input required pattern="400[0-9]{3}" maxlength="6" inputmode="numeric" placeholder="400050" title="Six digits starting with 400"></label><button class="primary wide">Use address</button></form>`)
@@ -235,7 +236,7 @@ document.onsubmit=e=>{
  if(e.target.id==='manual')return apply(inputs[0].value)
  if(inputs[0].value.trim().length<5){inputs[0].focus();return}
  address=addresses.push(inputs[0].value.trim()+', Mumbai '+inputs[1].value)-1
- modal.close();render()
+ modal.close();choice='';render()
 }
 document.onchange=e=>{
  if(e.target.dataset.index!==undefined){
@@ -259,7 +260,7 @@ document.onclick=e=>{
  case 'close':return modal.close()
  case 'wishlist':wishlist=!wishlist;query='';category='All';return go('shop')
  case 'location':return addressSheet()
- case 'address':address=i;modal.close();render();return notify('Delivery address selected')
+ case 'address':address=i;modal.close();choice='';render();return notify('Delivery address selected')
  case 'like':likes=likes.includes(i)?likes.filter(id=>id!==i):[...likes,i];sync();grid();break
  case 'filter':category=v;listing();break
  case 'open':return product(i)
