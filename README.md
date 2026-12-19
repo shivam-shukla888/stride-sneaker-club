@@ -1,40 +1,78 @@
-# Stride — Sneaker Club
+# Stride Sneaker Club
 
-A five-screen, responsive Mumbai sneaker shop. This independent internship prototype uses fictional products, addresses, payments and delivery estimates.
+[**Open the live store**](https://stride-sneaker-club--magical-kashata-b5db0b.netlify.app/) · [Watch the 72-second walkthrough](docs/Stride-Walkthrough.mp4) · [Read the design notes](DESIGN.md)
 
-## Run
+Stride is a responsive sneaker shop built for the Quickeee engineering assignment. Shoppers can choose a size, compare offers by actual savings and retry a failed payment without rebuilding their bag. The Mumbai delivery estimate, inventory and payments are simulated.
 
-Use Python 3 to serve the static directory from the repository root.
+![Stride catalogue with the Fast Lane collection and category filters](docs/screenshots/desktop-1.jpg)
 
-    python -m http.server 8080 --directory dist
+## Try the full flow
 
-Open http://localhost:8080 in a modern browser. Use HTTP because the browser loads native JavaScript modules. No npm installation, secrets, gateway or backend are required. Any static host can publish dist directly.
+1. Open **Shop the drop**, select UK 8 and add Rosso Sprint to the bag.
+2. Change the quantity or size and refresh. The bag retains your edits. Set the quantity back to one.
+3. Open **View coupons** and apply `STRIDE15`. The ₹1,799 subtotal drops by ₹270 to **₹1,529**, with free delivery.
+4. At checkout, switch the saved address. Enter `fail@upi` to simulate a decline, then retry with PhonePe or `demo@upi`.
+5. Review the order ID, amount and estimated arrival. Print the receipt or choose **Continue shopping** to return to an empty bag.
 
-Run the pricing and validation checks with Node.js 18 or later.
+Use fictional details only. The payment buttons simulate transactions locally.
 
-    node test.mjs
+| Payment option | How to test |
+| --- | --- |
+| UPI | Select Google Pay, PhonePe or Paytm, or enter a valid demo ID. |
+| Card | Select Visa, Mastercard or RuPay to fill a test number. Use a future MM/YY, CVV `123` and name `Demo Shopper`. |
+| Net banking | Select a popular bank or choose from the demo bank list. |
+| Cash on delivery | Available when the final amount is below ₹5,000. The receipt shows the amount due. |
 
-## Review path
+## Run locally
 
-1. Filter the catalogue or open Shop the drop. Pick UK 8 and add Rosso Sprint.
-2. Reload the bag, change the size, and try two pairs. Identical product and size combinations merge.
-3. Return to one pair and apply STRIDE15. The ₹1,799 subtotal becomes ₹1,529 after a ₹270 coupon discount.
-4. Change address and try fail@upi. The declined attempt preserves the order. Retry with PhonePe, or use demo@upi.
-5. Check the receipt, print it or save as PDF, and continue shopping.
+Install Git and Python 3.8 or newer. The store uses native JavaScript modules, so serve the files over HTTP.
 
-Card buttons populate one of three allowlisted test numbers. Use a future expiry, 123 and Demo Shopper. Never enter real payment or address information. Bank picks and the full demo list are simulated. Cash is available below ₹5,000 payable.
+```sh
+git clone https://github.com/shivam-shukla888/stride-sneaker-club.git
+cd stride-sneaker-club
+python -m http.server 8080 --directory dist
+```
 
-## Architecture
+Open [localhost:8080](http://localhost:8080/). If your system uses `python3` or `py`, substitute that command for `python`. No package installation, API keys or build step are required.
 
-Native HTML, CSS and JavaScript keep the path from an event to a displayed amount short enough to trace in a review. No build or network services are needed. dist/store.mjs holds products, offer rules, merging and pure quotes. dist/app.mjs renders each screen and handles events. dist/style.css contains the visual system and breakpoints. Hash navigation supports Back. Local storage holds bag lines, the selected code, wishlist and last demo receipt. Address edits live in memory. Payment fields are excluded from storage.
+### Run the tests
 
-## Rules and boundaries
+With Node.js 18+ installed, run this from the repository root.
 
-- Free shipping starts at ₹1,000 of selling price before coupons. ₹999 costs ₹49 to ship. An empty bag has no fee.
-- Coupon minima use the same subtotal. Percentage savings round to the nearest rupee before the cap. Expiry is inclusive through the end of the displayed day in India. Coupons never stack.
-- The bag clears when a successful receipt is created so Back cannot resubmit it. Continue shopping opens a fresh listing. COD is labelled due on delivery.
-- All UK sizes are assumed in stock. Delivery uses a fixed one-hour estimate. The demo does not process returns, verify serviceability or reconcile real payments. Coupons have fixed mock expiries in 2028.
+```sh
+node test.mjs
+```
 
-## Credits
+Expected output is `16 assertions passed`. Tests cover delivery thresholds, coupon eligibility, expiry, rounding, capped discounts, size merging, currency formatting, UPI validation and card network detection.
 
-AI-assisted design and implementation. Product and campaign artwork was generated for this prototype and compressed locally. Names and offers are fictional. Inter and Barlow Condensed are bundled as subsets with their SIL Open Font License files. See DESIGN.md for the product rationale.
+## How it works
+
+The app uses HTML, CSS and plain JavaScript. With five screens and local data, a single pricing function keeps every screen consistent and makes the calculations easy to test.
+
+| File | Responsibility |
+| --- | --- |
+| [dist/store.mjs](dist/store.mjs) | 12 products, six coupons, bag merging, pricing and payment validation helpers |
+| [dist/app.mjs](dist/app.mjs) | Screen rendering, hash navigation, interactions and checkout state |
+| [dist/style.css](dist/style.css) | Responsive layout, focus styles, reduced motion and print styles |
+| [test.mjs](test.mjs) | Standalone checks using Node’s built-in assertions |
+
+- **Delivery** costs ₹49 for a non-empty bag up to ₹999. It is free from ₹1,000, based on the selling price before coupons.
+- **Coupons** use the same subtotal. One code applies at a time. Percentage savings round to whole rupees and respect the cap. The demo offers expire in 2028.
+- **Persistence** uses local storage for bag items, the selected code, wishlist and last demo receipt. Address changes and payment form fields stay in memory.
+- **Hosting** uses a separate Netlify preview. To host a copy, publish the `dist/` directory as a static site.
+
+## Screenshots
+
+| Screen | Desktop · 1440px | Mobile · 360px |
+| --- | --- | --- |
+| Catalogue | [Desktop](docs/screenshots/desktop-1.jpg) | [Mobile](docs/screenshots/mobile-1.jpg) |
+| Bag | [Desktop](docs/screenshots/desktop-2.jpg) | [Mobile](docs/screenshots/mobile-2.jpg) |
+| Coupons | [Desktop](docs/screenshots/desktop-3.jpg) | [Mobile](docs/screenshots/mobile-3.jpg) |
+| Checkout | [Desktop](docs/screenshots/desktop-4.jpg) | [Mobile](docs/screenshots/mobile-4.jpg) |
+| Confirmation | [Desktop](docs/screenshots/desktop-5.jpg) | [Mobile](docs/screenshots/mobile-5.jpg) |
+
+## Scope and credits
+
+All sizes are assumed available. Delivery uses a fixed one-hour estimate. A production version would need server-side inventory, serviceability, pricing and payment reconciliation. [DESIGN.md](DESIGN.md) explains the trade-offs and suggested usability tests.
+
+Design and implementation were AI-assisted. The product and campaign artwork was generated for this prototype. Inter and Barlow Condensed are included under their respective [Inter](dist/inter-license.txt) and [Barlow Condensed](dist/barlow-condensed-license.txt) font licences.
