@@ -170,3 +170,10 @@ aside .row,.receipt .row{margin:16px 0;font-size:14px}
 @media(max-width:390px){.location svg{display:none}.logo{margin:0}.filters button{padding:0 8px}.heading h2{font-size:21px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media print{header,button{display:none}}
+@media(max-width:500px){
+ .logo{margin-right:9px;font-size:23px}
+ .hero{background-image:linear-gradient(90deg,#00226b85,transparent 80%),url(track.webp);background-position:54% center}
+ .show{margin:0}
+ .quick,.fav{width:32px;height:32px;min-height:32px}
+ .brand{font-size:11px}
+}
