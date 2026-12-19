@@ -1,0 +1,4 @@
+.netlify/
+.agents/
+.codex/
+.DS_Store
