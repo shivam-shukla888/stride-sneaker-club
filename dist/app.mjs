@@ -112,3 +112,181 @@ function coupons(){
  return title('Coupons')+`<div class="layout"><section><form id="manual"><input aria-label="Coupon code" placeholder="Enter coupon code"><button class="primary">Apply</button></form><p role="alert"></p>
  <h3>Available</h3>${group(true)}<h3>Unavailable</h3>${group(false)}</section>${summary()}</div>`
 }
+const banks=['HDFC Bank','ICICI Bank','SBI','Axis Bank','Bank of Baroda','Bank of India','Canara Bank','Federal Bank','IDBI Bank','IndusInd Bank','Kotak Mahindra Bank','Punjab National Bank','Union Bank','Yes Bank']
+const cards=['4111111111111111','5555555555554444','6070000000000000']
+const cod='Cash on delivery'
+function checkout(){
+ return title('Checkout')+`<div class="layout"><section>
+ <div class="panel"><div class="row"><h3>Delivery address</h3>${btn('location','Change','link')}</div>
+ <p>${esc(addresses[address])}</p><strong>Estimated delivery in 60 minutes</strong></div>
+ <div class="panel"><h3>Payment method</h3><p>Demo checkout · Use fictional details only.</p>
+ ${['UPI','Card','Net banking',cod].map(m=>`<div class="method">
+ ${btn('method:'+m,m+(m===cod&&q.total>=5000?' · Only under ₹5,000':''),method===m?'selected':'','aria-pressed="'+(method===m)+'" '+(m===cod&&q.total>=5000?'disabled':''))}
+ ${method===m?paymentFields():''}</div>`).join('')}
+ <p id="error" role="alert"></p></div></section>${summary(true)}</div>`
+}
+function paymentFields(){
+ const picks=items=>'<div class="picks">'+items.map(x=>btn('pick:'+x,x,choice===x?'active':'')).join('')+'</div>'
+ if(method==='UPI')return picks(['Google Pay','PhonePe','Paytm'])+'<label>Or enter UPI ID<input id="upi" autocomplete="off" placeholder="demo@upi"></label>'
+ if(method==='Card')return `<p>Choose a test number or type one below. Never enter a real card.</p>
+ ${picks(cards.map(network))}
+ <label>Test card number <strong id="network"></strong><input id="number" inputmode="numeric" autocomplete="off" maxlength="19" placeholder="4111 1111 1111 1111"></label>
+ <div class="row"><label>Expiry<input id="expiry" inputmode="numeric" maxlength="5" placeholder="MM/YY" autocomplete="off"></label>
+ <label>Test CVV<input id="cvv" type="password" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="123"></label></div>
+ <label>Name on test card<input id="holder" autocomplete="off" placeholder="Demo Shopper"></label>`
+ if(method===cod)return '<p>Pay the courier when your order arrives.</p>'
+ return picks(banks.slice(0,3))+`<label>All banks<select id="bank"><option value="">Choose your bank</option>${banks.map(x=>'<option>'+x+'</option>').join('')}</select></label>`
+}
+function validate(){
+ let ok=false,error=''
+ if(method==='UPI'){
+  const v=$('#upi').value.trim()
+  ok=!!choice||validUpi(v)
+  if(v&&!ok)error='Include a name and bank handle, like demo@upi.'
+ }else if(method==='Card'){
+  const number=$('#number').value.replace(/\D/g,'').slice(0,16)
+  $('#number').value=number.match(/.{1,4}/g)?.join(' ')||''
+  $('#network').textContent=network(number)
+  const digits=$('#expiry').value.replace(/\D/g,'').slice(0,4)
+  $('#expiry').value=digits.replace(/^(\d{2})(\d)/,'$1/$2')
+  const month=+digits.slice(0,2),year=2000+Number(digits.slice(2))
+  const validDate=digits.length===4&&month>0&&month<=12&&new Date(year,month)>new Date()
+  const cvv=$('#cvv'),name=$('#holder').value.trim()
+  cvv.value=cvv.value.replace(/\D/g,'')
+  if(number.length===16&&!cards.includes(number))error='Use a test number from the buttons above.'
+  else if(digits.length===4&&!validDate)error='Use a current or future month in MM/YY format.'
+  else if(name&&!/^[a-z .'-]+$/i.test(name))error='Use letters for the test name.'
+  ok=!error&&cards.includes(number)&&validDate&&cvv.value.length===3&&/[a-z].*[a-z]/i.test(name)
+ }else ok=method===cod?q.total<5000:!!$('#bank').value
+ $('#error').textContent=error
+ const pay=$('[data-act=pay]')
+ pay.disabled=!ok||busy
+ pay.textContent=(method===cod?'Pay on delivery · ':'Pay ')+money(q.total)
+ return ok
+}
+function pay(){
+ if(!validate())return
+ const fail=$('#upi')?.value.trim().toLowerCase()==='fail@upi'
+ const via=method==='Card'?network($('#number').value.replaceAll(' ','')):choice||$('#bank')?.value||method
+ busy=true
+ $('header').inert=main.inert=true
+ $('[data-act=pay]').disabled=true
+ $('[data-act=pay]').textContent='Processing…'
+ setTimeout(()=>{
+  busy=false
+  $('header').inert=main.inert=false
+  if(fail){
+   $('#upi').value=''
+   validate()
+   $('#error').textContent='Payment failed. Nothing was charged. Try another UPI ID or app.'
+   $('#upi').focus()
+   return
+  }
+  order={id:'ST-'+Date.now().toString(36).toUpperCase(),time:Date.now(),via,total:q.total,items:bag}
+  bag=[];code='';choice='';method='UPI'
+  go('success')
+ },1500)
+}
+const stamp=t=>new Date(t).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'})+' IST'
+function success(){
+ return `<section class="receipt panel"><div class="tick">${icon('check')}</div>
+ <h2>Order confirmed!</h2><p>Demo order · No real payment was taken.</p>
+ ${row('Order ID',order.id)}${row('Placed',stamp(order.time))}${row('Payment',order.via)}
+ ${row(order.via===cod?'Due on delivery':'Amount paid',money(order.total),'total')}
+ <div class="notice">Estimated arrival · ${stamp(order.time+3600000)}</div>
+ ${order.items.map(r=>`<div class="row">${pic(r.id)}<b>${products[r.id].name}</b> UK ${r.size} × ${r.qty}</div>`).join('')}
+ ${btn('home','Continue shopping','primary wide')}${btn('print','Print or save receipt','link')}</section>`
+}
+function render(){
+ sync()
+ page=location.hash.slice(1)||'shop'
+ if(!bag.length&&['checkout','coupons'].includes(page))page='bag'
+ if(page==='success'&&!order||!['shop','success','checkout','bag','coupons'].includes(page))page='shop'
+ if(page!=='shop')wishlist=false
+ header()
+ if(page==='shop')listing()
+ else main.innerHTML=({bag:bagScreen,checkout,coupons,success})[page]()
+ if(page==='checkout')validate()
+ document.title='Stride · '+(page==='shop'?'Sneaker Club':page)
+}
+function go(next){
+ modal.close()
+ $('#toast').replaceChildren()
+ if(next==='home'){next='shop';wishlist=false;query='';category='All';sort='Featured'}
+ if(location.hash!=='#'+next)history.pushState(null,'','#'+next)
+ render();window.scrollTo(0,0);main.focus({preventScroll:true})
+}
+window.onpopstate=()=>{if(!busy){modal.close();render()}}
+function addressSheet(){
+ sheet(`<h2>Deliver in Mumbai</h2>${addresses.map((s,i)=>btn('address:'+i,esc(s),i===address?'selected':'')).join('')}
+ <form id="address"><h3>Add demo address</h3><label>Building and area<input required minlength="5" maxlength="90" autocomplete="off"></label><label>Mumbai PIN<input required pattern="400[0-9]{3}" maxlength="6" inputmode="numeric" placeholder="400050" title="Six digits starting with 400"></label><button class="primary wide">Use address</button></form>`)
+}
+function apply(raw){
+ const offer=q.deals.find(o=>o.code===raw.trim().toUpperCase())
+ if(!offer||offer.reason){
+  $('[role=alert]').textContent=offer?.reason||(raw.trim()?'Unknown code. Check the spelling and try again.':'Enter a coupon code.')
+  return
+ }
+ code=offer.code;go('bag');notify('Coupon applied · Saved '+money(offer.discount))
+}
+document.onsubmit=e=>{
+ e.preventDefault()
+ const inputs=e.target.querySelectorAll('input')
+ if(e.target.id==='manual')return apply(inputs[0].value)
+ if(inputs[0].value.trim().length<5){inputs[0].focus();return}
+ address=addresses.push(inputs[0].value.trim()+', Mumbai '+inputs[1].value)-1
+ modal.close();render()
+}
+document.onchange=e=>{
+ if(e.target.dataset.index!==undefined){
+  const [item]=bag.splice(+e.target.dataset.index,1)
+  add(bag,{...item,size:+e.target.value});render()
+ }
+}
+document.oninput=e=>{
+ if(!e.target.closest('.method'))return
+ if(['upi','bank','number'].includes(e.target.id)){
+  choice='';document.querySelectorAll('.picks button').forEach(b=>b.classList.remove('active'))
+ }
+ validate()
+}
+document.onclick=e=>{
+ const b=e.target.closest('[data-act]')
+ if(!b||busy)return
+ const [a,v]=b.dataset.act.split(':'),i=Number(v)
+ switch(a){
+ case 'home':case 'shop':case 'bag':case 'coupons':case 'checkout':choice='';method='UPI';return go(a)
+ case 'close':return modal.close()
+ case 'wishlist':wishlist=!wishlist;query='';category='All';return go('shop')
+ case 'location':return addressSheet()
+ case 'address':address=i;modal.close();render();return notify('Delivery address selected')
+ case 'like':likes=likes.includes(i)?likes.filter(id=>id!==i):[...likes,i];sync();grid();break
+ case 'filter':category=v;listing();break
+ case 'open':return product(i)
+ case 'size':
+  $('.sizes .active')?.classList.remove('active')
+  b.classList.add('active');
+  modal.querySelector('.wide').disabled=false;return
+ case 'add':
+  add(bag,{id:i,size:Number($('.sizes .active').textContent),qty:1})
+  modal.close();sync();header();listing();notify(products[i].name+' added',true);break
+ case 'minus':bag[i].qty--;render();break
+ case 'plus':bag[i].qty++;render();break
+ case 'remove':bag.splice(i,1);render();return
+ case 'clear':code='';render();return
+ case 'apply':return apply(v)
+ case 'method':if(method!==v){method=v;choice='';render()}break
+ case 'pick':
+  choice=v;$('.picks .active')?.classList.remove('active');b.classList.add('active')
+  if(method==='UPI')$('#upi').value=''
+  if(method==='Card')$('#number').value=cards.find(n=>network(n)===v)
+  if($('#bank'))$('#bank').value=v
+  return validate()
+ case 'pay':return pay()
+ case 'print':return window.print()
+ }
+ document.querySelector('[data-act="'+b.dataset.act+'"]')?.focus({preventScroll:true})
+}
+const atlas=new Image()
+atlas.src='shoes.webp'
+Promise.race([atlas.decode().catch(()=>{}),new Promise(resolve=>setTimeout(resolve,1300))]).then(render)
